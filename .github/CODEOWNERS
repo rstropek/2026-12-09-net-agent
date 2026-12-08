@@ -1,0 +1,18 @@
+# Workshop demo for step 8: changes to the final harness need a code owner review.
+# Enforced by the branch ruleset "harness-review" on main.
+/steps/step-8/AGENTS.md                @rstropek
+/steps/step-8/Directory.Build.props    @rstropek
+/steps/step-8/Directory.Packages.props @rstropek
+/steps/step-8/.editorconfig            @rstropek
+/steps/step-8/BannedSymbols.txt        @rstropek
+/steps/step-8/global.json              @rstropek
+/steps/step-8/gate.cs                  @rstropek
+/steps/step-8/**/*.csproj              @rstropek
+/steps/step-8/src/TripCurrency.Analyzers/ @rstropek
+/steps/step-8/tests/                   @rstropek
+/steps/step-8/.agents/                 @rstropek
+/steps/step-8/.claude/                 @rstropek
+/steps/step-8/.codex/                  @rstropek
+/steps/step-8/.opencode/               @rstropek
+/steps/step-8/.github/                 @rstropek
+/.github/                              @rstropek
