@@ -1,0 +1,37 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <!-- Quality gate: every compiler, analyzer and code style diagnostic fails the build.
+       Rule severities live in .editorconfig. -->
+  <PropertyGroup>
+    <!-- Pinned on purpose: a new SDK brings new rules. Raise it in a reviewed change. -->
+    <AnalysisLevel>11.0-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- IDE0005 (unnecessary usings) only runs on build when XML documentation is generated. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Known vulnerabilities in any package, direct or transitive, fail the restore. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+  </PropertyGroup>
+
+  <!-- Banned APIs (RS0030): the message names the replacement. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+  </ItemGroup>
+
+
+  <!-- Custom analyzers (TRIP001) for every project except the analyzer and its tests. -->
+  <ItemGroup Condition="!$(MSBuildProjectName.StartsWith('TripCurrency.Analyzers'))">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/TripCurrency.Analyzers/TripCurrency.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

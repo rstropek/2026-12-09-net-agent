@@ -1,0 +1,27 @@
+# The same gate the agent runs, without an agent and without secrets.
+name: quality-gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      MSBUILDDISABLENODEREUSE: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      # The browser revision must match the Playwright package, so install it from the built test project.
+      - run: dotnet build tests/TripCurrency.E2E.Tests
+      - run: pwsh tests/TripCurrency.E2E.Tests/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium
+      - run: dotnet run gate.cs

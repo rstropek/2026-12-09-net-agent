@@ -6,3 +6,4 @@ TestResults/
 playwright-report/
 .DS_Store
 infra/credentials/
+.claude/settings.local.json

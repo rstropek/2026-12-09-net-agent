@@ -1,0 +1,21 @@
+# Changes to the harness need a human review.
+# Enforced by a branch ruleset with "Require review from Code Owners".
+# Docs: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+# Replace @rstropek with your own user or team.
+/AGENTS.md                @rstropek
+/Directory.Build.props    @rstropek
+/Directory.Packages.props @rstropek
+/.editorconfig            @rstropek
+/BannedSymbols.txt        @rstropek
+/global.json              @rstropek
+/gate.cs                  @rstropek
+# No leading slash: every project file (a NoWarn hides there easily)
+*.csproj                  @rstropek
+/src/TripCurrency.Analyzers/ @rstropek
+/tests/                   @rstropek
+/.agents/                 @rstropek
+/.claude/                 @rstropek
+/.codex/                  @rstropek
+/.opencode/               @rstropek
+/opencode.jsonc           @rstropek
+/.github/                 @rstropek

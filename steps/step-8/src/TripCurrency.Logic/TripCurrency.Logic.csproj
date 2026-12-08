@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Host-agnostic domain logic. No ASP.NET Core here (see tests/TripCurrency.Architecture.Tests). -->
+
+</Project>

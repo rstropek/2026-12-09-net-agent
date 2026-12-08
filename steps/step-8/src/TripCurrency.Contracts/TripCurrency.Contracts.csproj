@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Request and response types shared by TripCurrency.Api and TripCurrency.Client. -->
+
+</Project>

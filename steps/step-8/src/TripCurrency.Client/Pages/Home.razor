@@ -1,0 +1,108 @@
+@page "/"
+@implements IDisposable
+@using System.Globalization
+
+<PageTitle>TripCurrency</PageTitle>
+
+<h1>Holiday currency converter</h1>
+
+@if (_ratesInfo is { IsStale: true } stale)
+{
+    <div class="alert alert-warning" role="alert" data-testid="stale-banner">
+        Exchange rates are @stale.AgeInDays days old (as of @stale.AsOf.ToString("d", CultureInfo.CurrentCulture)).
+        Converted amounts may be off.
+    </div>
+}
+
+<ErrorList Errors="_ratesErrors" />
+
+@if (_rates is not null)
+{
+    <section class="card mb-4">
+        <div class="card-body row g-3">
+            <div class="col-sm-4">
+                <label class="form-label" for="trip-currency">Trip currency</label>
+                <select id="trip-currency" class="form-select" @bind="TripCurrency" @bind:after="RefreshAllAsync">
+                    @foreach (RateEntry entry in TripCurrencies)
+                    {
+                        <option value="@entry.Currency">@entry.Currency</option>
+                    }
+                </select>
+            </div>
+            <div class="col-sm-4">
+                <label class="form-label" for="fee-percent">Bank fee (%)</label>
+                <input id="fee-percent" class="form-control" type="number" min="0" max="100" step="0.1"
+                       @bind="FeePercent" @bind:event="oninput" @bind:after="RefreshAllAsync" />
+            </div>
+            <div class="col-sm-4">
+                <label class="form-label" for="fee-fixed">Fixed fee per conversion</label>
+                <input id="fee-fixed" class="form-control" type="number" min="0" step="0.01"
+                       @bind="FeeFixed" @bind:event="oninput" @bind:after="RefreshAllAsync" />
+                <div class="form-text">In the currency you convert from.</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card mb-4">
+        <div class="card-body">
+            <h2 class="h5 card-title">Convert an amount</h2>
+            <div class="row g-3 align-items-end">
+                <div class="col-sm-5">
+                    <label class="form-label" for="amount">Amount in @From</label>
+                    <input id="amount" class="form-control" type="number" min="0" step="any"
+                           @bind="Amount" @bind:event="oninput" @bind:after="ConvertAsync" />
+                </div>
+                <div class="col-sm-3">
+                    <button type="button" class="btn btn-outline-secondary w-100" @onclick="SwapAsync">
+                        @From → @To ⇄
+                    </button>
+                </div>
+            </div>
+
+            <ErrorList Errors="_conversionErrors" />
+
+            @if (_conversion is not null && Amount is not null)
+            {
+                <p class="conversion-result mt-3 mb-0" data-testid="conversion-result">
+                    <strong>@Format(_conversion.Result, _conversion.To) @_conversion.To</strong>
+                    <span class="text-body-secondary">
+                        for @Format(_conversion.Amount, _conversion.From) @_conversion.From,
+                        fee @Format(_conversion.Fee, _conversion.From) @_conversion.From,
+                        rate @_conversion.Rate.ToString("0.######", CultureInfo.CurrentCulture)
+                    </span>
+                </p>
+            }
+        </div>
+    </section>
+
+    <section class="card mb-4">
+        <div class="card-body">
+            <h2 class="h5 card-title">Quick conversions</h2>
+
+            <ErrorList Errors="_quickErrors" />
+
+            @if (_quick is not null)
+            {
+                <table class="table table-sm table-striped mb-0" data-testid="quick-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="text-end">@_quick.Home</th>
+                            <th scope="col" class="text-end">Fee (@_quick.Home)</th>
+                            <th scope="col" class="text-end">@_quick.Trip</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (ConversionResponse row in _quick.Conversions)
+                        {
+                            <tr>
+                                <td class="text-end">@Format(row.Amount, row.From)</td>
+                                <td class="text-end">@Format(row.Fee, row.From)</td>
+                                <td class="text-end">@Format(row.Result, row.To)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </section>
+}
