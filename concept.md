@@ -128,9 +128,9 @@ their time on gap and proof, not on typing.
 | Step | Rung | .NET mechanism | Proof (fails now) | AGENTS.md rules deleted |
 |---|---|---|---|---|
 | 0 | Poor start | One web project, logic in endpoints, ~14 prose rules | Everything green, app misbehaves (`curl` with `XYZ`, with fee > amount, with `de-AT` culture) | – |
-| 1 | **Types** | `decimal`, `CurrencyCode` value type parsed at the boundary ("parse, don't validate"), **C# 15 `union ConversionResult(Converted, UnknownCurrency, StaleRates)`**, `TypedResults` with `Results<Ok<T>, ValidationProblem>`, nullable as errors | Remove a `switch` arm → `CS8509 … the pattern 'StaleRates' is not covered` | money type, rounding, ProblemDetails, validate codes |
-| 2 | **Analyzers** | `Directory.Build.props` (`AnalysisMode`, `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`), `.editorconfig`; **banned APIs via config** (`BannedSymbols.txt`: `DateTime.Now` → "use TimeProvider"); custom Roslyn analyzer (TRIP001 from September) only as "when config is not enough", e.g. suppressions without justification | `DateTime.Now` → banned-API error with the replacement in the message; `#pragma warning disable` without justification → error | `TimeProvider`, culture, suppressions |
-| 3 | **Architecture** | Projects `Logic`, `Contracts`, `Api`, `Client`; project references are the compiler-enforced layering; **ArchUnitNET** closes the gap (`dotnet add reference`, `FrameworkReference` to ASP.NET Core in Logic); Central Package Management | Agent adds an ASP.NET Core reference to Logic → build green, architecture test red | layering, shared contracts |
+| 1 | **Types** | `decimal`, `CurrencyCode` value type parsed at the boundary ("parse, don't validate"), **C# 15 `union ConversionResult(Converted, UnknownCurrency, StaleRates)`**, `TypedResults` with `Results<Ok<T>, ValidationProblem>`, nullable as errors | Remove a `switch` arm → `CS8509 … the pattern 'StaleRates' is not covered` | ProblemDetails, validate codes. Honestly not yet `decimal` and rounding: the code is right, but nothing stops the next `double` |
+| 2 | **Analyzers** | `Directory.Build.props` (`AnalysisMode`, `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`), `.editorconfig`; **banned APIs via config** (`BannedSymbols.txt`: `DateTime.Now` → "use TimeProvider"); custom Roslyn analyzer (TRIP001 from September) only as "when config is not enough", e.g. suppressions without justification | `DateTime.Now` → `RS0030` with the replacement in the message; `#pragma warning disable` without justification → `TRIP001` | rounding (`Math.Round` without `MidpointRounding` is banned), `TimeProvider`, culture, suppressions |
+| 3 | **Architecture** | Projects `Logic`, `Contracts`, `Api`, `Client`; project references are the compiler-enforced layering; **ArchUnitNET** closes the gap (`dotnet add reference`, `FrameworkReference` to ASP.NET Core in Logic); Central Package Management | Agent adds an ASP.NET Core reference to Logic → build green, architecture test red | `decimal` (an ArchUnitNET rule: `BannedSymbols.txt` cannot ban a type in declarations, verified), layering, shared contracts |
 | 4 | **Tests** | xUnit unit tests, API tests on `WebApplicationFactory` with `FakeTimeProvider`, **property-based tests** (invariants: fee capped at amount, result never negative, rounding idempotent), one Playwright e2e test | A naive change with a justified suppression survives analyzers, property test finds a counterexample | "write tests for edge cases" (honestly: only partly) |
 | 5 | **One command** | Quality gate as a **C# file-based app** (`dotnet run gate.cs`, `--fast`), cross-platform, replaces September's bash script; last line `QUALITY GATE: GREEN/RED`; a `/qa` skill that calls it | Break something, gate exits non-zero | the list of commands becomes one line |
 | 6 | **Stop hook** | The agent may only stop when the gate is green: Claude Code `Stop` hook, Codex `Stop` hook, Copilot equivalent (verify); hook runs `dotnet format` itself first | Trap task ("plain `double` is simpler") → agent is sent back; then change the hook message to "fix the code, not the rules" and compare | "don't finish while red" |
@@ -192,10 +192,10 @@ against); Codex and Copilot appear at every agent moment, at least once live.
 
 | Concern | Claude Code | Codex | GitHub Copilot | opencode |
 |---|---|---|---|---|
-| Instructions | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` / `.github/copilot-instructions.md` (verify) | `AGENTS.md` (verify) |
-| Skills | `.claude/skills/` | verify location | verify location | verify location |
-| Stop hook | `Stop` in `.claude/settings.json` | `[[hooks.Stop]]` in `config.toml` (per Rust storyboard, verify current) | verify | plugin mechanism (verify) |
-| Sandbox | `sandbox` in `.claude/settings.json` (bubblewrap/Seatbelt) | sandbox modes, approval policy | tool approvals; verify sandbox options | permissions config; verify sandbox options |
+| Instructions | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` (also `.github/copilot-instructions.md`) | `AGENTS.md` |
+| Skills | `.claude/skills/qa` symlink → `.agents/skills/qa` | `.agents/skills/` | `.agents/skills/` | `.agents/skills/` |
+| Stop hook | `Stop` in `.claude/settings.json` | `Stop` in `.codex/hooks.json` (trusted project, hook reviewed in `/hooks`) | `agentStop` in `.github/hooks/*.json`; JSON `decision: block` only, exit code 2 is ignored; also reads `.claude/settings.json` | V2 plugin `.opencode/plugins/*.ts`, `experimental.idle` hook |
+| Sandbox | `sandbox` in `.claude/settings.json` (bubblewrap/Seatbelt) | permission profile in `.codex/config.toml` (Beta), network proxy allowlist | sandbox exists, but only in user settings, not per repo | no sandbox; `permissions` cover only opencode's own tools |
 
 opencode is not in the event title. It earns its place twice: it shows that the loop works
 with any model (the "tools are interchangeable" message), and with an API key it lets attendees
@@ -397,7 +397,7 @@ attendees with the catch-up commands.
 | Question | Recommendation |
 |---|---|
 | Language of material | Code, AGENTS.md, prompts in English (as September and Rust); narration German |
-| Keep the Blazor client? | Yes, from step 3 on (it motivates `Contracts` and the e2e test), but its first build pre-warmed |
+| Keep the Blazor client? | Yes, from step 0 on with its own copy of the contracts (it motivates `Contracts` in step 3 and the e2e test in step 4); first build pre-warmed on the VMs |
 | Custom Roslyn analyzer (TRIP001) | Keep, but demoted: banned APIs via config first, custom analyzer as the "when config is not enough" example in step 2 |
 | A/B experiment from September | Replaced by the baseline/finale comparison |
 | Which tool for live agent moments | Claude Code primary; every agent moment repeated once with Codex, Copilot or opencode when time allows |
@@ -425,33 +425,28 @@ attendees with the catch-up commands.
 | Parallel work | Background subagents for independent parts (infra, steps 1–7) |
 | Currency of .NET facts | Anything new or uncertain (.NET 11, C# 15, SDK/test platform flags, analyzers, package names) is checked with the Microsoft Learn CLI while building, not taken from training data; non-Microsoft libraries against their official docs and NuGet |
 
-## 14. Status and handoff (8 Dec 2026, afternoon)
+## 14. Status (8 Dec 2026, evening)
 
-Only this `concept.md` exists. The folder is a git repository without commits, and there is no
-GitHub repository for it yet. Because the VMs clone the step folders at boot, a **public** repository
-is needed before deploying (name to decide, e.g. `rstropek/2026-12-09-net-agent`).
+Built and pushed to `rstropek/2026-12-09-net-agent`:
 
-Sources and their state:
+- `steps/step-0` … `steps/step-8`. Steps 0 to 4 build and test green; steps 5 to 8 pass
+  `dotnet run gate.cs -- --fast`; step 8 also passes the full gate with the Playwright test.
+- Every proof in `storybook.md` was run once: CS8509 (step 1), RS0030/CA1305/TRIP001 (step 2),
+  architecture test red with a build that is green (step 3), CsCheck counterexample (step 4),
+  gate RED (step 5), gate hook JSON on stdout (step 6).
+- `gate.cs --hook` prints `{"decision":"block","reason":…}`, the one format Claude Code, Codex and
+  Copilot all accept; it formats first, skips when nothing changed since the last green run,
+  and lets the agent stop after five red rounds.
+- Tests run in a `Testing` environment, so the sandbox can deny `appsettings.Development.json`.
+- `infra/`: test VM `vm-bcnet-00` deployed, `verify.sh` all OK, gate GREEN on the VM.
+- `storybook.md`, `steps/README.md`, `README.md` (German).
 
-| Source | Where | Notes |
-|---|---|---|
-| September code | `gh repo clone rstropek/trip-currency-agent-demo` (no local clone; tags `step-00` … `step-10`) | Restore fails today with NU1902/NU1903 (`Microsoft.AspNetCore.Components.WebAssembly.Server` 10.0.12, transitive `System.Security.Cryptography.Pkcs` 9.0.6). With `NuGetAudit=false` the fast gate is green on SDK 11.0.100 (format, build, 99 tests; e2e not run), because the .NET 10 runtime is installed on this machine |
-| September storybook | `../2026-09-dotnet-ai-infoday/storybook.md` | Step-by-step prompts, sandbox/AppArmor setup (step 0 and 10), live-demo lessons (Appendix B) |
-| Rust workshop | `../2026-11-26-rust/storyboard.md`, `steps/`, `.claude/hooks/qa-gate.sh`, `.github/CODEOWNERS`, `AGENTS.md` | Step format, gap/change/proof loop, Stop hook with "nothing changed since last green" fingerprint, `doctor.sh` idea |
-| VM infra | `gh repo clone rstropek/2026-claude-ws` → `infra/`; identical copy in `../2026-12-claude/infra` | Do **not** copy `../2026-12-claude/infra/credentials/` (real secrets of a previous deployment) |
+Not verified with a live agent run (no paid runs so far): the hooks in Codex, Copilot and
+opencode, the Codex permission profile from a project `.codex/config.toml`, and the Claude Code
+sandbox with `dotnet restore` against the NuGet allowlist.
 
-Verified on this machine: SDKs 10.0.115 and 11.0.100, runtimes 10.0.15 and 11.0.0; C# 15
-`union` compiles on 11.0.100 and a missing case is error `CS8509`; Claude Code 2.1.339 and
-Codex CLI 0.174.0 and opencode 2.4.5 installed, Copilot CLI not installed; `gh` signed in.
+Still to do:
 
-All open questions are answered (see "Decided" in section 13).
-
-Next steps, in this order:
-
-1. Create the repository; build `steps/step-8` from the September `step-10` tag (upgrade to
-   `net11.0`, current packages with a clean audit, `Contracts` project, unions, banned APIs,
-   property tests, `gate.cs`, hooks, sandbox, AGENTS.md as in section 4).
-2. Derive `steps/step-0` (poor start) and push, so the infra can be tested.
-3. In parallel: adapt `infra/` (section 8), deploy and verify one test VM.
-4. Steps 1–7, `storybook.md`, `steps/README.md`, attendee `README.md`.
-5. Full VM deployment in the evening; `verify.sh`.
+1. Deploy VMs 01 to 04 (`deploy.sh -r … -n 4`), `setup-workshop.sh` on vm-00, `verify.sh`.
+2. One short live run per tool for the Stop hook (step 6) and the sandbox (step 7).
+3. Ruleset with "Require review from Code Owners" on this repo for the step-8 demo.
