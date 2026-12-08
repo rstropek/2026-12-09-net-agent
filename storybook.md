@@ -49,10 +49,10 @@ If late, cut in this order: "Break it" beats, step 4 hands-on task, the Codex/Co
 - [ ] VMs: `cd infra && ./deploy.sh -r credentials/params-20261208-142931.json -n 4 -y`, then `./verify.sh`
 - [ ] Send each attendee their own credentials through the organizers (never one shared list)
 - [ ] Trainer machine: `cd steps/step-8 && dotnet run gate.cs` ends with `QUALITY GATE: GREEN`
-- [ ] Copilot CLI installed and signed in (`npm i -g @github/copilot`, then `copilot login`)
+- [x] Copilot CLI 1.0.122 installed on the trainer laptop; sign in with `copilot login`
 - [ ] Signed in: `claude`, `codex`, `copilot`, `opencode`
 - [ ] On `vm-bcnet-00`, signed in to Claude Code: run the step 7 proof once (the sandbox could not be tested on the trainer laptop)
-- [ ] Step 8 demo PR created the evening before (see step 8), CI run finished
+- [x] Step 8 demo PR: https://github.com/rstropek/2026-12-09-net-agent/pull/1 (review required, check the CI result before the day)
 - [ ] Fresh trainer workspace:
 
 ```bash
