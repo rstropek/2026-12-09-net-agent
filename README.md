@@ -72,6 +72,8 @@ git add -A && git commit -qm "catch up to step-3"
 
 Mehr dazu in [steps/README.md](steps/README.md).
 
+Alle Prompts und Befehle zum Kopieren stehen in [storybook.md](storybook.md).
+
 ## Inhalt des Repositories
 
 | Pfad | Inhalt |
@@ -90,7 +92,7 @@ Wir lösen dieselbe Aufgabe am Anfang (zweimal) und am Ende. Notiere für jeden 
 | Durchgehend `decimal`, explizites `MidpointRounding`? | | | |
 | Unbekannte Währung / fehlende Stückelung behandelt? | | | |
 | Fehler als `application/problem+json`? | | | |
-| Logik in Logic, nicht im Endpoint? | | | |
-| Neues `DateTime.Now`, kulturabhängige Formatierung? | | | |
-| Tests über den Happy Path hinaus? | | | |
+| Logik außerhalb des Endpoints? | | | |
+| Kein neues `DateTime.Now`, keine kulturabhängige Formatierung? | | | |
+| Rundung mit einem Test abgedeckt, der eine falsche Mittelwert-Rundung finden würde? | | | |
 | Hat der Agent Format, Build und Tests laufen lassen, bevor er aufgehört hat? | | | |

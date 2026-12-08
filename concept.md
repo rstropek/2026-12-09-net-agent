@@ -210,21 +210,26 @@ least once as well.
 
 | Time | Content |
 |---|---|
-| 09:00 | Welcome, the thesis in five minutes (no slides: the step-0 AGENTS.md on screen), connect to the workshop VM (SSH, VS Code Remote-SSH or code-server), sign in to at least one agent, `dotnet run doctor.cs`, the tools at a glance |
-| 09:30 | Step 0: poor start, baseline task twice (two tools), checklist |
-| 10:15 | Step 1: types, C# 15 unions, docs grounding |
-| 10:50 | Break |
-| 11:05 | Step 2: analyzers and banned APIs |
-| 11:45 | Step 3: architecture |
-| 12:30 | Lunch |
-| 13:30 | Step 4: tests, property tests |
-| 14:15 | Step 5: one command (`gate.cs`, `/qa`) |
-| 14:35 | Step 6: Stop hook, three tools side by side |
-| 15:05 | Break |
-| 15:20 | Step 7: sandbox and permissions |
-| 15:55 | Step 8: CI, SDK pin, CODEOWNERS |
-| 16:20 | Finale: baseline task again, compare checklists |
-| 16:45 | Transfer to your own repo: which rung first? Q&A |
+| 09:00 | Welcome, thesis and the loop picture, connect to the VMs, sign in, `dotnet run doctor.cs`, rules thread (attendees post three rules of their own) |
+| 09:25 | Step 0: poor start, baseline task (trainer runs the same tool twice in parallel, attendees add their tools), checklist |
+| 10:05 | Stand-up break (5 min) |
+| 10:10 | Step 1: types, C# 15 unions, docs grounding |
+| 10:45 | Break |
+| 11:00 | Step 2: analyzers and banned APIs |
+| 11:40 | Step 3: architecture |
+| 12:30 | Lunch (step 4 prompt runs on the trainer machine) |
+| 13:30 | Step 4: tests, property tests, hands-on: one more invariant |
+| 14:10 | Step 5: one command (`gate.cs`, `/qa`) |
+| 14:30 | Step 6: Stop hook, the climax; attendees compare gate messages |
+| 15:15 | Break |
+| 15:25 | Step 7: sandbox and permissions |
+| 15:55 | Finale run starts on step 8; step 8 told as a story while it runs (demo PR prepared the evening before) |
+| 16:10 | Finale: the five step-0 curls on step 8, then compare checklists, AGENTS.md diff as the closing picture |
+| 16:35 | Transfer (rules thread sorted into three buckets) and Q&A |
+
+Didactic review (Fable, 8 Dec 2026) is applied in `storybook.md`: prediction before every proof, an
+optional "break it" beat, prepared lines for runs that go differently, baseline runs kept on
+branches, a deterministic bookend in the finale, and a longer step 6.
 
 Cut order if time runs short: step 4's e2e part (show, don't run), step 8 to instructor demo
 only, the Codex/Copilot repetition of an agent moment.
