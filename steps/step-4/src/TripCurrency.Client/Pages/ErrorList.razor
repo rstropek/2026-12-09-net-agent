@@ -1,0 +1,14 @@
+@if (Errors is { Count: > 0 })
+{
+    <div class="alert alert-danger mt-3 mb-0" role="alert">
+        @foreach (string error in Errors)
+        {
+            <div>@error</div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public IReadOnlyList<string>? Errors { get; set; }
+}

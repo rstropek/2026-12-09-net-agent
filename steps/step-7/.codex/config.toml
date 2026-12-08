@@ -1,0 +1,25 @@
+# Project settings for Codex CLI. Codex loads them only after you trust the project,
+# and asks you to review the hooks in .codex/hooks.json once (/hooks).
+# Docs: https://developers.openai.com/codex/config-advanced, https://learn.chatgpt.com/docs/permissions
+approval_policy = "on-request"
+default_permissions = "workshop"
+
+[features]
+network_proxy = true
+
+[permissions.workshop]
+extends = ":workspace"
+
+[permissions.workshop.filesystem]
+glob_scan_max_depth = 8
+
+[permissions.workshop.filesystem.":workspace_roots"]
+"src/**/appsettings.Development.json" = "deny"
+
+[permissions.workshop.network]
+enabled = true
+
+[permissions.workshop.network.domains]
+"**.nuget.org" = "allow"
+"learn.microsoft.com" = "allow"
+"registry.npmjs.org" = "allow"

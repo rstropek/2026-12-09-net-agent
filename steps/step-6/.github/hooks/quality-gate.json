@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "hooks": {
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "dotnet run gate.cs -- --hook",
+        "powershell": "dotnet run gate.cs -- --hook",
+        "cwd": ".",
+        "timeoutSec": 300
+      }
+    ]
+  }
+}

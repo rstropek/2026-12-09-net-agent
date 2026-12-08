@@ -1,0 +1,353 @@
+#cloud-config
+# Provisioning for the workshop VMs (Ubuntu 24.04), .NET 11 coding-agent workshop.
+# Placeholders (__ADMIN_USER__, __FQDN__, ...) are replaced by main.bicep.
+# Progress log on the VM: /var/log/workshop-setup.log
+# Finished marker:        /opt/workshop/READY (tooling ready; workshop content see setup-workshop.sh)
+
+ssh_pwauth: true
+package_update: true
+package_upgrade: false
+
+packages:
+  - build-essential
+  - git
+  - vim
+  - nano
+  - curl
+  - wget
+  - ca-certificates
+  - gnupg
+  - unzip
+  - zip
+  - jq
+  - tree
+  - htop
+  - tmux
+  - ripgrep
+  - fd-find
+  - net-tools
+  - python3
+  - python3-venv
+  - python-is-python3
+  # .NET runtime dependency (the SDK itself comes from dotnet-install.sh)
+  - libicu74
+  # Claude Code / Codex sandbox on Linux
+  - bubblewrap
+  - socat
+
+write_files:
+  - path: /opt/workshop/setup.sh
+    permissions: '0755'
+    content: |
+      #!/usr/bin/env bash
+      # Runs once as root from cloud-init (runcmd). Safe to re-run.
+      set -euxo pipefail
+      exec > >(tee -a /var/log/workshop-setup.log) 2>&1
+
+      U="__ADMIN_USER__"
+      H="/home/$U"
+      export DEBIAN_FRONTEND=noninteractive
+      export HOME=/root   # cloud-init runcmd has no HOME; the code-server installer needs it
+      APT="apt-get -o DPkg::Lock::Timeout=600"
+
+      # No background apt runs on a one-day throwaway VM: they hold the dpkg lock
+      # (breaks apt during setup and Playwright's --with-deps) and may restart services.
+      systemctl disable --now unattended-upgrades.service apt-daily.timer apt-daily-upgrade.timer || true
+
+      # --- GitHub CLI (official apt repo, no auth) ---
+      install -d -m 755 /etc/apt/keyrings
+      curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+        -o /etc/apt/keyrings/githubcli-archive-keyring.gpg
+      chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+      echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+        > /etc/apt/sources.list.d/github-cli.list
+
+      # --- PowerShell (Microsoft package repo), needed for Playwright's playwright.ps1 ---
+      # Only 'powershell' is installed from this repo; the .NET SDK comes from dotnet-install.sh.
+      curl -fsSL https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb \
+        -o /tmp/packages-microsoft-prod.deb
+      dpkg -i /tmp/packages-microsoft-prod.deb
+      rm -f /tmp/packages-microsoft-prod.deb
+
+      # --- Caddy (official apt repo) ---
+      curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key \
+        | gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+      curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt \
+        > /etc/apt/sources.list.d/caddy-stable.list
+      chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
+
+      $APT update
+      $APT install -y gh powershell caddy
+
+      # --- AppArmor: let bubblewrap create user namespaces (Claude Code sandbox) ---
+      # Ubuntu 24.04's stock profile bwrap-userns-restrict strips capabilities one namespace level
+      # too deep: every sandboxed command dies with "apply-seccomp: write /proc/self/setgroups ...
+      # Permission denied". Replace it with an unconfined profile for /usr/bin/bwrap.
+      # Both define a profile named 'bwrap'; the stock one loads later and wins unless disabled.
+      cat > /etc/apparmor.d/bwrap <<'AA'
+      abi <abi/4.0>,
+      include <tunables/global>
+
+      profile bwrap /usr/bin/bwrap flags=(unconfined) {
+        userns,
+        include if exists <local/bwrap>
+      }
+      AA
+      if [[ -f /etc/apparmor.d/bwrap-userns-restrict ]]; then
+        ln -sf /etc/apparmor.d/bwrap-userns-restrict /etc/apparmor.d/disable/
+        apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict 2>/dev/null || true
+      fi
+      apparmor_parser -r /etc/apparmor.d/bwrap
+      sudo -u "$U" bwrap --ro-bind / / --proc /proc --dev /dev --unshare-net -- true \
+        && echo "bubblewrap: ok" || echo "WARNING: bubblewrap test failed"
+
+      # --- code-server (VS Code in the browser incl. terminal), behind Caddy on 443 ---
+      # Fallback for attendees whose network blocks SSH. URL: https://__FQDN__ (password = SSH password)
+      # code-server listens on localhost only; Caddy gets a Let's Encrypt cert via TLS-ALPN
+      # (port 443 only, so ports 80/8080 stay free for experiments).
+      curl -fsSL https://code-server.dev/install.sh | sh
+      install -d -o "$U" -g "$U" "$H/.config" "$H/.config/code-server"
+      cat > "$H/.config/code-server/config.yaml" <<CFG
+      bind-addr: 127.0.0.1:13337
+      auth: password
+      password: "__CODE_PASSWORD__"
+      cert: false
+      CFG
+      chown "$U:$U" "$H/.config/code-server/config.yaml"
+      chmod 600 "$H/.config/code-server/config.yaml"
+
+      cat > /etc/caddy/Caddyfile <<'CADDY'
+      {
+        auto_https disable_redirects
+      }
+      https://__FQDN__ {
+        tls {
+          issuer acme {
+            disable_http_challenge
+          }
+        }
+        reverse_proxy 127.0.0.1:13337
+      }
+      # Workshop app: https://__FQDN__:8443 -> API on localhost:5180 (launch profile), same certificate
+      https://__FQDN__:8443 {
+        tls {
+          issuer acme {
+            disable_http_challenge
+          }
+        }
+        reverse_proxy 127.0.0.1:5180
+      }
+      CADDY
+      systemctl enable caddy
+      systemctl restart caddy
+      echo "__FQDN__" > /opt/workshop/fqdn
+
+      # --- User tooling: Node.js (nvm), npm CLIs, Claude Code, opencode, .NET 11 SDK ---
+      cd /tmp
+      sudo -u "$U" -H bash /opt/workshop/setup-user.sh
+
+      # --- Global environment (PAM reads /etc/environment for SSH, VS Code Remote-SSH, sudo) ---
+      # Also covers non-login, non-interactive shells started over SSH and everything the agents
+      # spawn (hooks, Bash tool), so dotnet/node/CLIs are found without sourcing ~/.bashrc.
+      NODE_BIN=$(sudo -u "$U" -H bash -c '. "$HOME/.nvm/nvm.sh" >/dev/null; dirname "$(nvm which default)"')
+      cat > /etc/environment <<ENVF
+      PATH="$H/.dotnet:$H/.dotnet/tools:$H/.local/bin:$H/.opencode/bin:$NODE_BIN:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin"
+      DOTNET_ROOT="$H/.dotnet"
+      MSBUILDDISABLENODEREUSE="1"
+      DOTNET_CLI_TELEMETRY_OPTOUT="1"
+      DOTNET_NOLOGO="1"
+      ENVF
+      # dotnet also for root / sudo (secure_path contains /usr/local/bin)
+      ln -sf "$H/.dotnet/dotnet" /usr/local/bin/dotnet
+
+      # code-server (systemd, no PAM) gets the same environment, so its terminals/extensions find dotnet
+      install -d /etc/systemd/system/code-server@.service.d
+      cat > /etc/systemd/system/code-server@.service.d/workshop-env.conf <<'DROPIN'
+      [Service]
+      EnvironmentFile=/etc/environment
+      DROPIN
+      systemctl daemon-reload
+      systemctl enable "code-server@$U"
+      systemctl restart "code-server@$U"
+
+      touch /opt/workshop/READY
+      echo "Workshop tooling finished."
+
+      # --- Workshop content (repo-dependent, must not block READY) ---
+      # Re-run later over SSH as the admin user: setup-workshop.sh
+      sudo -u "$U" -H /usr/local/bin/setup-workshop.sh \
+        || echo "WARNING: setup-workshop.sh failed, see output above; re-run it as $U"
+      echo "Workshop setup finished."
+
+  - path: /opt/workshop/setup-user.sh
+    permissions: '0755'
+    content: |
+      #!/usr/bin/env bash
+      # Runs as the admin user (HOME set). No 'set -u': nvm.sh is not nounset-safe.
+      set -exo pipefail
+      cd "$HOME"
+      NVM_VERSION="v0.41.0"
+      export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+
+      # Node.js LTS via nvm (Node 22+ needed by the Microsoft Learn CLI and Copilot CLI)
+      curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh" | bash
+      export NVM_DIR="$HOME/.nvm"
+      . "$NVM_DIR/nvm.sh"
+      nvm install --lts
+      nvm alias default 'lts/*'
+      node -v
+
+      # npm CLIs: Codex, GitHub Copilot CLI, Microsoft Learn CLI (mslearn)
+      npm install -g @openai/codex @github/copilot @microsoft/learn-cli
+      codex --version
+      copilot --version
+      mslearn --version
+
+      # Claude Code CLI (native installer) -> ~/.local/bin
+      curl -fsSL https://claude.ai/install.sh | bash
+      "$HOME/.local/bin/claude" --version
+
+      # opencode (official install script) -> ~/.opencode/bin; PATH is set below and in /etc/environment
+      curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path
+      "$HOME/.opencode/bin/opencode" --version
+
+      # .NET 11 SDK -> ~/.dotnet (no sudo needed for global tools / workloads)
+      curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+      bash /tmp/dotnet-install.sh --channel 11.0 --install-dir "$HOME/.dotnet"
+      rm -f /tmp/dotnet-install.sh
+      "$HOME/.dotnet/dotnet" --list-sdks
+
+      # Interactive shells (the same values are in /etc/environment for everything else)
+      if ! grep -q '# workshop-env' "$HOME/.bashrc"; then
+        cat >> "$HOME/.bashrc" <<'RC'
+      # workshop-env
+      export DOTNET_ROOT="$HOME/.dotnet"
+      export PATH="$HOME/.dotnet:$HOME/.dotnet/tools:$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
+      export MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+      RC
+      fi
+
+      # Git defaults so that commits (also by agents) work out of the box
+      git config --global init.defaultBranch main
+      git config --global user.name >/dev/null || git config --global user.name "Workshop"
+      git config --global user.email >/dev/null || git config --global user.email "workshop@example.com"
+
+      # C# for code-server: Microsoft's C# / C# Dev Kit are not on Open VSX, the community fork is
+      code-server --install-extension muhammad-sammy.csharp \
+        || echo "WARNING: C# extension for code-server could not be installed"
+
+  - path: /usr/local/bin/setup-workshop.sh
+    permissions: '0755'
+    content: |
+      #!/usr/bin/env bash
+      # Workshop content from the public workshop repo. Run as the admin user (not root).
+      # Idempotent, safe to re-run over SSH, e.g. after new steps were pushed:
+      #
+      #   setup-workshop.sh           # clone repo, refresh ~/steps, create ~/workshop if missing,
+      #                               # build steps/step-8 (NuGet cache), install Playwright Chromium
+      #   setup-workshop.sh --reset   # also recreate ~/workshop from steps/step-0
+      #                               # (an existing ~/workshop is moved to ~/workshop.bak-<timestamp>)
+      #
+      # Overrides: WORKSHOP_REPO=<git url> WORKSHOP_REF=<branch/tag> setup-workshop.sh
+      # Result in ~/.cache/setup-workshop.status (ok | no-steps | failed: ...), log in ~/.cache/setup-workshop.log
+      set -uo pipefail
+      REPO="${WORKSHOP_REPO:-__STARTER_REPO__}"
+      REF="${WORKSHOP_REF:-__STARTER_REF__}"
+      RESET=false
+      [[ "${1:-}" == "--reset" ]] && RESET=true
+
+      if [[ $(id -u) -eq 0 ]]; then echo "Run as the workshop user, not as root."; exit 1; fi
+      export DOTNET_ROOT="$HOME/.dotnet"
+      export PATH="$HOME/.dotnet:$HOME/.dotnet/tools:$HOME/.local/bin:$PATH"
+      export MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+      mkdir -p "$HOME/.cache"
+      STATUS="$HOME/.cache/setup-workshop.status"
+      exec > >(tee -a "$HOME/.cache/setup-workshop.log") 2>&1
+      cd "$HOME"
+      say() { printf '\n==> %s\n' "$*"; }
+      fail() { echo "ERROR: $*"; echo "failed: $*" >"$STATUS"; exit 1; }
+      echo "=== setup-workshop.sh $(date -Is) repo=$REPO ref=$REF"
+
+      # Build a step folder: the solution file if there is one, otherwise whatever is in the folder
+      build() {
+        local dir="$1" target
+        target=$(find "$dir" -maxdepth 1 \( -name '*.slnx' -o -name '*.sln' \) | sort | head -1)
+        (cd "$dir" && dotnet build ${target:+"$target"} -nologo)
+      }
+
+      say "Fetching $REPO ($REF)"
+      SRC="$HOME/.cache/workshop-repo"
+      rm -rf "$SRC"
+      GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 --branch "$REF" "$REPO" "$SRC" \
+        || fail "cannot clone $REPO ($REF)"
+
+      if [[ ! -d "$SRC/steps" ]]; then
+        echo "NOTE: $REPO ($REF) has no steps/ folder yet, nothing to set up."
+        echo "      Push the steps, then run setup-workshop.sh again."
+        echo "no-steps" >"$STATUS"
+        exit 0
+      fi
+
+      say "Refreshing ~/steps (reference copies of all steps for catching up)"
+      rm -rf "$HOME/steps.new"
+      cp -a "$SRC/steps" "$HOME/steps.new"
+      rm -rf "$HOME/steps"
+      mv "$HOME/steps.new" "$HOME/steps"
+      ls "$HOME/steps"
+
+      if [[ -d "$HOME/workshop" ]] && $RESET; then
+        BAK="$HOME/workshop.bak-$(date +%Y%m%d-%H%M%S)"
+        say "Moving existing ~/workshop to $BAK"
+        mv "$HOME/workshop" "$BAK"
+      fi
+      if [[ -d "$HOME/workshop" ]]; then
+        echo "~/workshop exists, left unchanged (setup-workshop.sh --reset recreates it)"
+      elif [[ -d "$SRC/steps/step-0" ]]; then
+        say "Creating ~/workshop from steps/step-0 (own git repo, tag step-0)"
+        cp -a "$SRC/steps/step-0" "$HOME/workshop"
+        cd "$HOME/workshop"
+        git init -q -b main
+        git add -A
+        git commit -q -m "step-0: starting point"
+        git tag step-0
+        git log --oneline --decorate
+        cd "$HOME"
+      else
+        echo "NOTE: steps/step-0 missing, ~/workshop not created."
+      fi
+
+      RESULT=ok
+      if [[ -d "$HOME/steps/step-8" ]]; then
+        say "Building ~/steps/step-8 (fills the NuGet cache)"
+        build "$HOME/steps/step-8" || { echo "WARNING: build of steps/step-8 failed"; RESULT="failed: build steps/step-8"; }
+      else
+        echo "NOTE: steps/step-8 missing, NuGet cache not warmed."
+      fi
+      if [[ -d "$HOME/workshop" ]]; then
+        say "Building ~/workshop"
+        build "$HOME/workshop" || { echo "WARNING: build of ~/workshop failed"; RESULT="failed: build ~/workshop"; }
+      fi
+
+      # Playwright for .NET: the browser revision must match the NuGet package, so install
+      # through the playwright.ps1 of the built e2e test project.
+      PW_SCRIPT=""
+      [[ -d "$HOME/steps/step-8/tests" ]] \
+        && PW_SCRIPT=$(find "$HOME/steps/step-8/tests" -path '*/bin/*' -name playwright.ps1 | sort | head -1)
+      if [[ -z "$PW_SCRIPT" ]]; then
+        echo "NOTE: no built Playwright project in steps/step-8/tests (no bin/**/playwright.ps1), skipping browser install."
+      else
+        say "Installing Playwright Chromium via $PW_SCRIPT"
+        if sudo -n true 2>/dev/null; then
+          pwsh "$PW_SCRIPT" install --with-deps chromium || RESULT="failed: playwright install"
+        else
+          pwsh "$PW_SCRIPT" install chromium || RESULT="failed: playwright install"
+          echo "WARNING: no passwordless sudo, Chromium system libraries not installed"
+        fi
+      fi
+
+      echo "$RESULT" >"$STATUS"
+      say "setup-workshop.sh: $RESULT"
+      [[ "$RESULT" == ok ]]
+
+runcmd:
+  - [bash, /opt/workshop/setup.sh]

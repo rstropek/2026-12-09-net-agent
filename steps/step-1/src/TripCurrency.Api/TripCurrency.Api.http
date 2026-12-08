@@ -1,0 +1,21 @@
+@TripCurrency.Api_HostAddress = http://localhost:5180
+
+GET {{TripCurrency.Api_HostAddress}}/api/rates
+Accept: application/json
+
+###
+
+GET {{TripCurrency.Api_HostAddress}}/api/convert?from=EUR&to=CHF&amount=100&feePercent=1.5&feeFixed=2
+Accept: application/json
+
+###
+
+GET {{TripCurrency.Api_HostAddress}}/api/quick/THB
+Accept: application/json
+
+###
+
+GET {{TripCurrency.Api_HostAddress}}/api/tip?amount=47.80&percent=10&currency=EUR
+Accept: application/json
+
+###

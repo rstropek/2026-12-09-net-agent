@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TripCurrency.Api/TripCurrency.Api.csproj" />
+    <Project Path="src/TripCurrency.Client/TripCurrency.Client.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TripCurrency.Api.Tests/TripCurrency.Api.Tests.csproj" />
+  </Folder>
+</Solution>

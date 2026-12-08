@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(dotnet *)",
+      "Bash(npx @microsoft/learn-cli *)",
+      "WebFetch(domain:learn.microsoft.com)"
+    ],
+    "deny": [
+      "Read(/src/**/appsettings.Development.json)",
+      "Edit(/Directory.Build.props)",
+      "Edit(/Directory.Packages.props)",
+      "Edit(/.editorconfig)",
+      "Edit(/BannedSymbols.txt)",
+      "Edit(/gate.cs)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.codex/**)",
+      "Edit(/.github/**)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "filesystem": {
+      "denyRead": ["./src/**/appsettings.Development.json"],
+      "allowWrite": ["~/.nuget", "~/.local/share/NuGet", "~/.dotnet", "~/.npm"]
+    },
+    "network": {
+      "allowedDomains": [
+        "nuget.org",
+        "*.nuget.org",
+        "learn.microsoft.com",
+        "registry.npmjs.org"
+      ]
+    }
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && dotnet run gate.cs -- --hook",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}

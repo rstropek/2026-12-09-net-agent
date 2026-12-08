@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TripCurrency.Analyzers/TripCurrency.Analyzers.csproj" />
+    <Project Path="src/TripCurrency.Api/TripCurrency.Api.csproj" />
+    <Project Path="src/TripCurrency.Client/TripCurrency.Client.csproj" />
+    <Project Path="src/TripCurrency.Contracts/TripCurrency.Contracts.csproj" />
+    <Project Path="src/TripCurrency.Logic/TripCurrency.Logic.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TripCurrency.Api.Tests/TripCurrency.Api.Tests.csproj" />
+    <Project Path="tests/TripCurrency.Architecture.Tests/TripCurrency.Architecture.Tests.csproj" />
+  </Folder>
+</Solution>

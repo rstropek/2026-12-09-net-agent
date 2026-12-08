@@ -1,0 +1,12 @@
+{
+  // opencode has no sandbox: these rules only cover opencode's own tools, not what a shell command does.
+  // Docs: https://opencode.ai/docs/permissions
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "dotnet *", "effect": "allow" },
+    { "action": "read", "resource": "src/*appsettings.Development.json", "effect": "deny" },
+    { "action": "webfetch", "resource": "*", "effect": "ask" },
+    { "action": "webfetch", "resource": "https://learn.microsoft.com/*", "effect": "allow" }
+  ]
+}
