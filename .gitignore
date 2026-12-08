@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+playwright-report/
+.DS_Store
+infra/credentials/
