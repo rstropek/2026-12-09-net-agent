@@ -418,7 +418,7 @@ attendees with the catch-up commands.
 | Question | Decision |
 |---|---|
 | Repository | `rstropek/2026-12-09-net-agent`, **public**; commit and push to `main` at every milestone |
-| Number of VMs | 4 attendees + 1 trainer = 5 VMs, `vm-bcnet-00` (trainer) … `vm-bcnet-04` |
+| Number of VMs | 15 attendees + 1 trainer = 16 VMs, `vm-bcnet-00` (trainer) … `vm-bcnet-15` (64 of 65 DSv5 vCPUs in swedencentral) |
 | Azure | Same subscription, region and DNS scheme as `2026-claude-ws`; only the VM name prefix changes to `vm-bcnet` |
 | opencode keys | **No** trainer keys. opencode is installed on the VMs; attendees bring their own account or key |
 | CLIs on the instructor machine | opencode v2.4.5 is already installed (`opencode2` is only a wrapper); install the Copilot CLI (`/usr/bin/copilot` is just the VS Code shim) |

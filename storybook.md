@@ -1,7 +1,7 @@
 # Storybook: Loop Engineering for .NET, from prose to code
 
 Trainer checklist for betterCode() .NET 11.0, 9 Dec 2026, 9:00 to 17:00, online.
-Narration in German, everything on screen in English. Four attendees plus trainer.
+Narration in German, everything on screen in English. 15 attendees plus trainer.
 
 Every step has the same beats:
 
@@ -46,7 +46,7 @@ If late, cut in this order: "Break it" beats, step 4 hands-on task, the Codex/Co
 
 ## Before the day
 
-- [ ] VMs: `cd infra && ./deploy.sh -r credentials/params-20261208-142931.json -n 4 -y`, then `./verify.sh`
+- [ ] VMs: `cd infra && ./deploy.sh -r credentials/params-20261208-142931.json -n 15 -y`, then `./verify.sh`
 - [ ] Send each attendee their own credentials through the organizers (never one shared list)
 - [ ] Trainer machine: `cd steps/step-8 && dotnet run gate.cs` ends with `QUALITY GATE: GREEN`
 - [x] Copilot CLI 1.0.122 installed on the trainer laptop; sign in with `copilot login`
@@ -86,13 +86,13 @@ Talking points:
 - Show the loop picture above. Today we build that loop, one rung at a time.
 - The tools are interchangeable, the loop is not. Claude Code is my main tool today.
 
-Ask (round of names):
+Ask (chat, not a round of names, 15 people take too long):
 
-- Which agent do you use, and which one is signed in on your VM? Give each person a role: "you are our Codex run", "you are our Copilot run".
+- Which agent do you use, and which one is signed in on your VM? Post the name in chat. Pick one volunteer per tool: "you are our Codex run", "you are our Copilot run".
 
 Rules thread (start it now, use it all day):
 
-- Everyone posts three rules from their own coding guideline or AGENTS.md in chat.
+- Everyone posts three rules (with 15 people: one rule each is enough) from their own coding guideline or AGENTS.md in chat.
 - After every step I ask: "Which of your rules would this rung catch?"
 
 Show on screen:
@@ -541,10 +541,10 @@ Proof. Run the trap prompt again. The agent gets sent back and changes `double` 
 
 Experiment (attendees, 15 min):
 
-- Two attendees keep `gate.cs` as it is.
-- Two change the `"test" =>` message in `gate.cs` to only `"Tests failed."`.
+- Attendees with an odd seat number (vm-bcnet-01, 03, ...) keep `gate.cs` as it is.
+- Even seat numbers change the `"test" =>` message in `gate.cs` to only `"Tests failed."`.
 - Everyone runs the trap prompt and reports in chat: did the agent fix the code, change the test, or ask?
-- Say: "Four runs are an observation, not a benchmark."
+- Say: "15 runs are an observation, not a benchmark."
 - Punchline: "Prompt engineering is not dead. It moved into the error messages."
 
 Restore: `git restore gate.cs`
