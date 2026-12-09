@@ -713,7 +713,7 @@ Cost side, one sentence: the harness needs maintenance, and step 8 showed it can
 
 End:
 
-- [ ] Remind attendees to sign out of their agents on the VM (`/logout`, `copilot logout`, `codex logout`)
+- [ ] Remind attendees to sign out of their agents on the VM (`claude auth logout`, `codex logout`, `/logout` in Copilot, `opencode auth logout`)
 - [ ] After the workshop: `cd infra && ./destroy.sh`
 
 ---
