@@ -11,4 +11,10 @@
     <ProjectReference Include="..\TripCurrency.Logic\TripCurrency.Logic.csproj" />
   </ItemGroup>
 
+  <!-- The secret stays in the project folder (dotnet run reads it from there). Not copying it to bin/
+       keeps the build working when a sandbox denies reading it. -->
+  <ItemGroup>
+    <Content Update="appsettings.Development.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
 </Project>

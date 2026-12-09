@@ -173,6 +173,13 @@ switch with `Ctrl-b n`). A Claude Code session lost outside tmux can be resumed 
   architecture and test rules live in `Directory.Build.props`, `.editorconfig`,
   `BannedSymbols.txt` and `tests/`. If a rule blocks you, fix the code. That is the point of the
   workshop.
+- **Codex sandbox and `dotnet`:** in Codex's default sandbox (workspace-write) MSBuild cannot
+  open the local Unix sockets it needs, so `dotnet build`, `dotnet test`, `dotnet format` and
+  `dotnet run gate.cs` hang or fail with `SocketException (13): Permission denied`, and Codex asks
+  for approval. Approve `dotnet` with "always", or start `codex --sandbox danger-full-access` (the
+  VM is throwaway). From step 7 on, the permission profile in `.codex/config.toml` allows the
+  sockets. Codex hooks (step 6) need the project trusted and the hook reviewed once with
+  `/hooks`. Fallback: `codex --dangerously-bypass-hook-trust`.
 - **Troubleshooting:**
   - Setup incomplete right after the VM was created: tooling is ready when `/opt/workshop/READY`
     exists, the log is `/var/log/workshop-setup.log`. The workshop content is set up after that,

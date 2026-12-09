@@ -32,6 +32,10 @@ cd ~/workshop
 dotnet run doctor.cs     # muss mit "DOCTOR: READY" enden
 ```
 
+Codex auf der VM: Die Standard-Sandbox von Codex blockiert die lokalen Sockets, die MSBuild
+braucht. Erlaube `dotnet`-Befehle mit "always", oder starte auf der VM `codex --sandbox danger-full-access`
+(die VM ist eine Wegwerf-Umgebung). Ab Schritt 7 regelt das ein Profil in `.codex/config.toml`.
+
 Hinweis: Firmenkonten für GitHub Copilot oder andere Agents landen damit auf einer VM, die der
 Trainer betreibt. Prüfe, ob deine Firma das erlaubt. Sonst arbeite lokal oder schau zu.
 

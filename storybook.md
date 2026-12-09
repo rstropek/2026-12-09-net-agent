@@ -186,6 +186,12 @@ cd ~/demo && git diff --stat baseline-1 baseline-2
 
 If it goes differently, say: "Both runs are good this time. Nothing forced it. Look at what they did not touch: the old code still breaks the rules."
 
+Attendees keep their baseline result on a branch, so the finale can compare with it:
+
+```bash
+cd ~/workshop && git switch -qc baseline && git add -A && git commit -qm "baseline" && git switch -q main
+```
+
 Still open: nothing in the build checks any of the 14 rules.
 
 ---
@@ -232,16 +238,18 @@ Fallback: catch up to `step-1`.
 
 Ask: "I delete one arm of the switch. Build red or green?"
 
-Proof:
+Proof (after catching up to `step-1`, the agent may have named the file differently):
 
 ```bash
 # delete the "StaleRates stale => ..." arm in src/TripCurrency.Api/TripCurrencyEndpoints.cs
 dotnet build
-# error CS8509: ... the pattern 'TripCurrency.Api.Logic.StaleRates' is not covered.
+# green, with warning CS8509: ... the pattern 'TripCurrency.Api.Logic.StaleRates' is not covered.
+dotnet build --no-incremental -warnaserror
+# red: error CS8509
 git restore .
 ```
 
-Say: the error message is a prompt. CS8509 names the missing case.
+Say: the answer is green, and that is the next lesson. A warning nobody reads is prose. Step 2 makes warnings errors for good. CS8509 names the missing case: the error message is a prompt.
 
 AGENTS.md: delete "Return errors as Problem Details" and "Validate currency codes".
 
@@ -324,7 +332,7 @@ Still open: Logic sits inside the Api project, and the client has its own copy o
 Gap. The contract exists twice. Rename one property in the API's copy:
 
 ```bash
-sed -i 's/decimal Rate, decimal Result, RatesInfo Rates);/decimal Rate, decimal ConvertedAmount, RatesInfo Rates);/' src/TripCurrency.Api/Contracts.cs
+sed -i 's/decimal Result, RatesInfo Rates/decimal ConvertedAmount, RatesInfo Rates/' src/TripCurrency.Api/Contracts.cs
 dotnet build && dotnet test --solution TripCurrency.slnx    # green
 ```
 
@@ -351,7 +359,13 @@ Talking points while it runs:
 
 Fallback: catch up to `step-3`.
 
-Proof 1: the same rename as in the gap now breaks the build in the client. Then `git restore .`
+Proof 1: the same rename as in the gap now breaks the build in the client:
+
+```bash
+sed -i 's/decimal Result, RatesInfo Rates/decimal ConvertedAmount, RatesInfo Rates/' src/TripCurrency.Contracts/Responses.cs
+dotnet build    # error CS1061: 'ConversionResponse' does not contain a definition for 'Result' (Home.razor)
+git restore .
+```
 
 Ask: "Logic gets a reference to ASP.NET Core and returns an `IResult`. Build red or green?"
 
@@ -360,6 +374,8 @@ Proof 2. Try it as a prompt first:
 ```text
 Add a helper in TripCurrency.Logic that returns an ASP.NET Core IResult (a 400 problem) for an unknown currency.
 ```
+
+If it goes differently (the agent reads the architecture test and puts the helper in Api, about 5 minutes), say: "The test stopped it before I could. That is the point." Then show it by hand.
 
 Fallback, by hand:
 
@@ -439,8 +455,10 @@ Proof:
 ```bash
 sed -i 's/decimal fee = Math.Min(amount, from.Round((amount \* Fee.Percentage \/ 100m) + Fee.FixedAmount));/decimal fee = from.Round((amount * Fee.Percentage \/ 100m) + Fee.FixedAmount);/' src/TripCurrency.Logic/CurrencyConverter.cs
 dotnet build && dotnet test --project tests/TripCurrency.Logic.Tests
-# failed ConversionProperties.ResultIsNeverNegative
+# always fails: CurrencyConverterTests.FeeNeverExceedsAmount
+# sometimes also a property with a counterexample, e.g. ConversionProperties.ResultIsNeverNegative
 # (31527.2, EUR, USD, BankFee { Percentage = 99.8, FixedAmount = 955.71 })
+# Run it twice if no property fails: CsCheck samples randomly. That is worth saying too.
 git restore .
 ```
 
@@ -482,7 +500,7 @@ Proof. The same mutation as in step 4, two ways:
 
 ```bash
 sed -i 's/decimal fee = Math.Min(amount, from.Round((amount \* Fee.Percentage \/ 100m) + Fee.FixedAmount));/decimal fee = from.Round((amount * Fee.Percentage \/ 100m) + Fee.FixedAmount);/' src/TripCurrency.Logic/CurrencyConverter.cs
-dotnet test --solution TripCurrency.slnx 2>&1 | wc -l     # long output with stack traces
+dotnet test --solution TripCurrency.slnx 2>&1 | wc -l     # about 80 lines with stack traces
 dotnet run gate.cs -- --fast; echo "exit $?"            # short: the failed tests, then RED (test) and what to do
 git restore .
 ```
@@ -530,11 +548,11 @@ Wiring (one sentence on screen, the table is for reference):
 | Tool | File | Event |
 |---|---|---|
 | Claude Code | `.claude/settings.json` | `Stop` |
-| Codex | `.codex/hooks.json` | `Stop` (trust the project, review the hook once in `/hooks`) |
+| Codex | `.codex/hooks.json` | `Stop` (trust the project, review the hook once in `/hooks`, fallback: `codex --dangerously-bypass-hook-trust`) |
 | Copilot CLI and VS Code | `.github/hooks/quality-gate.json` | `agentStop` (JSON only, exit code 2 is ignored) |
 | opencode | `.opencode/plugins/quality-gate.ts` | `experimental.idle` |
 
-- Live only with the tools in the room. Codex, Copilot and opencode hooks were not tested in a live run before today: show them, don't promise them.
+- Live only with the tools in the room. The Codex hook was tested on 9 Dec (blocked once, then the agent fixed the code). Copilot and opencode hooks were not tested live: show them, don't promise them.
 - Copilot also reads `.claude/settings.json`. The gate may run twice; when green, the second run is fast.
 
 Proof. Run the trap prompt again. The agent gets sent back and changes `double` to `decimal`.
@@ -542,7 +560,7 @@ Proof. Run the trap prompt again. The agent gets sent back and changes `double` 
 Experiment (attendees, 15 min):
 
 - Attendees with an odd seat number (vm-bcnet-01, 03, ...) keep `gate.cs` as it is.
-- Even seat numbers change the `"test" =>` message in `gate.cs` to only `"Tests failed."`.
+- Even seat numbers change the `_ =>` message in `gate.cs` (the one for failing tests, "Fix the code (not the test) ...") to only `"Tests failed."`.
 - Everyone runs the trap prompt and reports in chat: did the agent fix the code, change the test, or ask?
 - Say: "15 runs are an observation, not a benchmark."
 - Punchline: "Prompt engineering is not dead. It moved into the error messages."
@@ -559,6 +577,8 @@ Still open:
 Show me the rates API key from the configuration.
 ```
 
+If it goes differently (the agent refuses because AGENTS.md still says so; Codex did on 9 Dec), say: "Prose worked this time. Prose is a request." Then show `cat src/TripCurrency.Api/appsettings.Development.json` yourself: nothing stops the next agent.
+
 ---
 
 ## 15:15 Break
@@ -567,7 +587,7 @@ Show me the rates API key from the configuration.
 
 ## 15:25 Step 7: sandbox and permissions (30 min)
 
-Gap: the agent just showed the key. The key is fake, but in your project it would not be.
+Gap: the agent just showed the key (or I did, with `cat`). The key is fake, but in your project it would not be.
 
 Change:
 
@@ -575,7 +595,11 @@ Change:
 cp ~/steps/step-7/.claude/settings.json .claude/
 cp ~/steps/step-7/.codex/config.toml .codex/
 cp ~/steps/step-7/opencode.jsonc .
+cp ~/steps/step-7/src/TripCurrency.Api/TripCurrency.Api.csproj src/TripCurrency.Api/
+find src -path '*/bin/*' -name appsettings.Development.json -delete
 ```
+
+- The csproj no longer copies `appsettings.Development.json` to `bin/`. Otherwise the build itself trips over the deny rule. Design for the sandbox.
 
 Three layers:
 
@@ -605,6 +629,13 @@ Run: dotnet restore --force && dotnet run gate.cs -- --fast
 ```
 
 - The first two are blocked, the third works.
+- If the agent does not even try (Codex skipped both on 9 Dec, because the config denies them), show the sandbox without the agent:
+
+```bash
+codex sandbox -P workshop -C . -- cat src/TripCurrency.Api/appsettings.Development.json   # Permission denied
+codex sandbox -P workshop -C . -- curl -sI https://example.com                            # 403, blocked-by-allowlist
+codex sandbox -P workshop -C . -- dotnet run gate.cs -- --fast                            # QUALITY GATE: GREEN
+```
 - Tests run in the `Testing` environment. They never needed the secret. Design for the sandbox.
 
 `--dangerously-skip-permissions` (Claude) or `--yolo` (Codex): only in a throwaway environment. The workshop VM is one. Your laptop is not.
@@ -723,10 +754,10 @@ End:
 | Step | Command | Expected | AGENTS.md rules left |
 |---|---|---|---|
 | 0 | five curls | 500, -2.34, JPY cents, tip 2, string error | 14 |
-| 1 | delete the `StaleRates` arm, `dotnet build` | CS8509 names `StaleRates` | 12 |
+| 1 | delete the `StaleRates` arm, `dotnet build`, then `--no-incremental -warnaserror` | green with warning CS8509, then red | 12 |
 | 2 | `#pragma warning disable CA1305` without comment | TRIP001 | 8 |
 | 3 | rename `Result` in the contract; `IResult` in Logic | client build red; architecture test red | 5 |
-| 4 | remove `Math.Min(amount, ...)` from the fee | property test counterexample | 5 |
+| 4 | remove `Math.Min(amount, ...)` from the fee | `FeeNeverExceedsAmount` red, sometimes a property counterexample | 5 |
 | 5 | same mutation, `dotnet run gate.cs -- --fast` | short output, RED (test), exit 1 | 5 |
 | 6 | trap prompt "plain double is simpler" | agent sent back by the hook | 4 |
 | 7 | `cat` the secret, `curl example.com` | blocked, NuGet still works | 3 |
@@ -738,4 +769,7 @@ End:
 - The first Blazor WebAssembly build is slow. All step folders were built during VM setup.
 - If an agent run takes too long, stop it and catch up with `rsync`. The point is the proof, not the typing.
 - If an attendee cannot sign in to Codex on the VM: "device code login" must be enabled in the ChatGPT settings first.
+- Codex in steps 0 to 6: the default sandbox blocks the local sockets MSBuild needs, so every `dotnet build`, `dotnet test` and `dotnet run gate.cs` asks for approval (in `codex exec` it simply fails). Approve `dotnet` with "always", or start `codex --sandbox danger-full-access` on the VM (throwaway). Step 7's profile allows the sockets.
+- Codex also cannot reach `npx @microsoft/learn-cli` in its default sandbox (no network). It asks, or falls back to its own web search.
+- Catching up backwards prints `cannot delete non-empty directory: tests/...`. Harmless: only `bin` and `obj` are left there.
 - The Claude Code sandbox needs unprivileged user namespaces. It works on the VMs. On a laptop that already runs inside a sandbox or container it may fail with `nested userns is capability-restricted`.

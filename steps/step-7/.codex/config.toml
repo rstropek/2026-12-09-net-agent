@@ -12,11 +12,16 @@ extends = ":workspace"
 
 [permissions.workshop.filesystem]
 glob_scan_max_depth = 8
+"~/.nuget/packages" = "write"
+"~/.local/share/NuGet" = "write"
 
 [permissions.workshop.filesystem.":workspace_roots"]
 "src/**/appsettings.Development.json" = "deny"
 
 [permissions.workshop.network]
+# MSBuild worker nodes talk over Unix sockets; without these every dotnet build hangs or fails.
+dangerously_allow_all_unix_sockets = true
+allow_local_binding = true
 enabled = true
 
 [permissions.workshop.network.domains]
