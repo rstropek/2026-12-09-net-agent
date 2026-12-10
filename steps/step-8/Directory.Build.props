@@ -10,7 +10,7 @@
        Rule severities live in .editorconfig. -->
   <PropertyGroup>
     <!-- Pinned on purpose: a new SDK brings new rules. Raise it in a reviewed change. -->
-    <AnalysisLevel>11.0-recommended</AnalysisLevel>
+    <AnalysisLevel>latest-all</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- IDE0005 (unnecessary usings) only runs on build when XML documentation is generated. -->
